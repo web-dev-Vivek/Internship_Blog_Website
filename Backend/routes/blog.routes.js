@@ -16,4 +16,5 @@ route.put('/:id', protect, UpdateBlog)
 route.delete('/:id', protect, DeleteBlog)
 
 
+
 export default route;

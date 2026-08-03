@@ -7,6 +7,7 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
   const { isSignedIn } = useUser();
   const [subscribed, setSubscribed] = useState(false);
   const [emailInput, setEmailInput] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
   const handleDelete = async (blogId) => {
     if (!window.confirm("Are you sure you want to delete this story?")) {
@@ -82,9 +83,14 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
     );
   }
 
-  // Identify Featured Post (latest published) and Recent posts
-  const featuredBlog = blogs.length > 0 ? blogs[0] : null;
-  const recentBlogs = blogs.length > 1 ? blogs.slice(1) : [];
+  // Filter blogs locally based on selectedCategory
+  const filteredBlogs = selectedCategory === 'All'
+    ? blogs
+    : blogs.filter((b) => b.category === selectedCategory);
+
+  // Identify Featured Post (latest published) and Recent posts from the filtered list
+  const featuredBlog = filteredBlogs.length > 0 ? filteredBlogs[0] : null;
+  const recentBlogs = filteredBlogs.length > 1 ? filteredBlogs.slice(1) : [];
 
   return (
     <div className="w-full max-w-6xl flex flex-col gap-12 px-4 md:px-8 py-6 text-left box-border">
@@ -96,6 +102,23 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
         <p className="text-lg md:text-xl font-light text-zinc-500 dark:text-zinc-400 max-w-2xl tracking-normal leading-relaxed">
           A minimalist publishing canvas where ideas, stories, and words take center stage. Clean typography, high contrast, and distraction-free writing.
         </p>
+        
+        {/* Category Filters */}
+        <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+          {['All', 'Tech', 'Travel', 'Life', 'Coding', 'General'].map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setSelectedCategory(cat)}
+              className={`text-xs font-bold px-3 py-1.5 border-2 border-black dark:border-white transition-all cursor-pointer ${
+                selectedCategory === cat
+                  ? 'bg-black text-white dark:bg-white dark:text-black'
+                  : 'bg-transparent text-black dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              }`}
+            >
+              {cat.toUpperCase()}
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Main Home Layout */}
@@ -116,12 +139,17 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
           {/* Featured Post Card */}
           {featuredBlog && (
             <section className="w-full border-2 border-black dark:border-zinc-800 p-6 md:p-10 shadow-[6px_6px_0px_rgba(0,0,0,1)] dark:shadow-[6px_6px_0px_rgba(255,255,255,1)] bg-white dark:bg-zinc-950 flex flex-col md:flex-row gap-8 items-stretch transition-all hover:-translate-x-[2px] hover:-translate-y-[2px] hover:shadow-[8px_8px_0px_rgba(0,0,0,1)] dark:hover:shadow-[8px_8px_0px_rgba(255,255,255,1)]">
-              <div className="flex-1 flex flex-col justify-between gap-6">
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-6">
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-550 dark:text-zinc-450">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-550 dark:text-zinc-450">
                     <span className="bg-black text-white dark:bg-white dark:text-black px-2 py-0.5 text-[10px]">FEATURED</span>
+                    <span className="border border-black dark:border-white px-2 py-0.5 text-[10px]">{featuredBlog.category?.toUpperCase() || 'GENERAL'}</span>
                     <span>•</span>
-                    <span>By {featuredBlog.owner?.name || "Anonymous"}</span>
+                    <span>By {featuredBlog.owner ? (
+                      <Link to={`/profile/${featuredBlog.owner._id}`} className="underline hover:opacity-80">
+                        {featuredBlog.owner.name}
+                      </Link>
+                    ) : "Anonymous"}</span>
                     <span>•</span>
                     <span>
                       {new Date(featuredBlog.createdAt).toLocaleDateString(undefined, {
@@ -131,20 +159,20 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                       })}
                     </span>
                   </div>
-                  
+
                   <Link
                     to={`/blog/${featuredBlog._id}`}
-                    className="text-3xl md:text-4xl lg:text-5xl font-serif font-extrabold text-black dark:text-white leading-tight no-underline hover:opacity-85 transition-opacity"
+                    className="text-3xl md:text-4xl lg:text-5xl font-serif font-extrabold text-black dark:text-white leading-tight no-underline hover:opacity-85 transition-opacity break-words"
                   >
                     {featuredBlog.title}
                   </Link>
 
-                  <p className="text-base text-zinc-650 dark:text-zinc-400 italic">
+                  <p className="text-base text-zinc-650 dark:text-zinc-400 italic break-words">
                     {featuredBlog.description}
                   </p>
-                  
-                  <p className="text-base text-zinc-805 dark:text-zinc-300 line-clamp-3 leading-relaxed">
-                    {featuredBlog.content}
+
+                  <p className="text-base text-zinc-805 dark:text-zinc-300 leading-relaxed break-words">
+                    {featuredBlog.content.length > 200 ? featuredBlog.content.substring(0, 200) + '...' : featuredBlog.content}
                   </p>
                 </div>
 
@@ -159,11 +187,10 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => handleLike(featuredBlog._id)}
-                      className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-3 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${
-                        currentUser && featuredBlog.likes && featuredBlog.likes.includes(currentUser.id)
-                          ? 'bg-black text-white dark:bg-white dark:text-black'
-                          : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
-                      }`}
+                      className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-3 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${currentUser && featuredBlog.likes && featuredBlog.likes.includes(currentUser.id)
+                        ? 'bg-black text-white dark:bg-white dark:text-black'
+                        : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
+                        }`}
                     >
                       <span>{currentUser && featuredBlog.likes && featuredBlog.likes.includes(currentUser.id) ? "❤️" : "🤍"}</span>
                       <span>{featuredBlog.likes ? featuredBlog.likes.length : 0}</span>
@@ -216,8 +243,14 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                         key={blog._id}
                         className="pb-8 border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-3 text-left"
                       >
-                        <div className="flex items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                          <span>By {authorName}</span>
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          <span className="bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 px-1.5 py-0.5 text-[10px] border border-zinc-200 dark:border-zinc-800">{blog.category?.toUpperCase() || 'GENERAL'}</span>
+                          <span>•</span>
+                          <span>By {blog.owner ? (
+                            <Link to={`/profile/${blog.owner._id}`} className="underline hover:opacity-80">
+                              {authorName}
+                            </Link>
+                          ) : "Anonymous"}</span>
                           <span>•</span>
                           <span>
                             {new Date(blog.createdAt).toLocaleDateString(undefined, {
@@ -232,17 +265,17 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
 
                         <Link
                           to={`/blog/${blog._id}`}
-                          className="text-2xl font-serif font-bold text-black dark:text-white leading-snug no-underline hover:underline transition-all"
+                          className="text-2xl font-serif font-bold text-black dark:text-white leading-snug no-underline hover:underline transition-all break-words"
                         >
                           {blog.title}
                         </Link>
 
-                        <p className="text-sm text-zinc-650 dark:text-zinc-400 italic">
+                        <p className="text-sm text-zinc-650 dark:text-zinc-400 italic break-words">
                           {blog.description}
                         </p>
 
-                        <p className="text-base text-zinc-700 dark:text-zinc-300 line-clamp-2 leading-relaxed whitespace-pre-wrap">
-                          {blog.content}
+                        <p className="text-base text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
+                          {blog.content.length > 120 ? blog.content.substring(0, 120) + '...' : blog.content}
                         </p>
 
                         <div className="flex justify-between items-center mt-2">
@@ -256,11 +289,10 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                           <div className="flex items-center gap-3">
                             <button
                               onClick={() => handleLike(blog._id)}
-                              className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-2.5 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${
-                                isLiked
-                                  ? 'bg-black text-white dark:bg-white dark:text-black'
-                                  : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
-                              }`}
+                              className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-2.5 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${isLiked
+                                ? 'bg-black text-white dark:bg-white dark:text-black'
+                                : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
+                                }`}
                             >
                               <span>{isLiked ? "❤️" : "🤍"}</span>
                               <span>{blog.likes ? blog.likes.length : 0}</span>

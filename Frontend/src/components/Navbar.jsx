@@ -1,17 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useUser, useAuth } from '@clerk/clerk-react';
 
-function Navbar() {
+function Navbar({ user, onLogout }) {
   const { isSignedIn, user: clerkUser } = useUser();
-  const { signOut } = useAuth();
-
-  const handleLogout = async () => {
-    try {
-      await signOut();
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-  };
 
   const displayName = clerkUser?.fullName || clerkUser?.firstName || clerkUser?.primaryEmailAddress?.emailAddress?.split('@')[0] || "User";
 
@@ -23,9 +14,7 @@ function Navbar() {
         </Link>
       </div>
       <div className="flex items-center gap-6">
-        <Link to="/" className="text-sm font-bold text-zinc-500 hover:text-black dark:text-zinc-400 dark:hover:text-white transition-colors no-underline">
-          Recent Stories
-        </Link>
+
 
         <Link
           to="/create"
@@ -34,13 +23,22 @@ function Navbar() {
           Write Story
         </Link>
 
+        {isSignedIn && clerkUser && user && (
+          <Link
+            to={`/profile/${user.id}`}
+            className="text-sm font-bold text-zinc-500 hover:text-black dark:text-zinc-400 dark:hover:text-white transition-colors no-underline"
+          >
+            Profile
+          </Link>
+        )}
+
         {isSignedIn && clerkUser ? (
           <div className="flex items-center gap-4 border-l-2 border-black dark:border-zinc-800 pl-4">
             <span className="text-sm font-bold text-black dark:text-white">
               {displayName}
             </span>
             <button
-              onClick={handleLogout}
+              onClick={onLogout}
               className="text-xs font-bold text-white bg-black dark:text-black dark:bg-white border-2 border-black dark:border-white px-3 py-1.5 hover:bg-transparent hover:text-black dark:hover:bg-transparent dark:hover:text-white transition-all cursor-pointer"
             >
               Logout

@@ -9,7 +9,8 @@ function EditBlog({ onRefresh, showToast }) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-    content: ""
+    content: "",
+    category: "General"
   });
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -26,7 +27,8 @@ function EditBlog({ onRefresh, showToast }) {
             setFormData({
               title: foundBlog.title || '',
               description: foundBlog.description || '',
-              content: foundBlog.content || ''
+              content: foundBlog.content || '',
+              category: foundBlog.category || 'General'
             });
           } else {
             showToast("Blog not found", "error");
@@ -135,6 +137,26 @@ function EditBlog({ onRefresh, showToast }) {
             className="w-full text-xl text-zinc-550 dark:text-zinc-405 font-light italic outline-none bg-transparent text-black dark:text-white placeholder-zinc-300 dark:placeholder-zinc-700 border-none p-0 focus:ring-0"
             required
           />
+        </div>
+
+        {/* Category Selection Dropdown */}
+        <div className="w-full flex items-center gap-4">
+          <label htmlFor="category" className="text-sm font-bold text-zinc-500 uppercase tracking-wider">
+            Category:
+          </label>
+          <select
+            id="category"
+            name="category"
+            value={formData.category}
+            onChange={inputChange}
+            className="bg-transparent border-2 border-black dark:border-white text-black dark:text-white text-xs font-bold px-3 py-1.5 focus:outline-none cursor-pointer"
+          >
+            <option value="General" className="bg-white dark:bg-zinc-950 text-black dark:text-white">General</option>
+            <option value="Tech" className="bg-white dark:bg-zinc-950 text-black dark:text-white">Tech</option>
+            <option value="Travel" className="bg-white dark:bg-zinc-950 text-black dark:text-white">Travel</option>
+            <option value="Life" className="bg-white dark:bg-zinc-950 text-black dark:text-white">Life</option>
+            <option value="Coding" className="bg-white dark:bg-zinc-950 text-black dark:text-white">Coding</option>
+          </select>
         </div>
 
         {/* Horizontal separation line */}

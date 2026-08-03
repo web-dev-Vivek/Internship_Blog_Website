@@ -9,7 +9,12 @@ const blog = new Schema(
         owner: {
             type: Schema.Types.ObjectId,
             ref: 'User',
-            required: true
+            required: false
+        },
+        category: {
+            type: String,
+            default: 'General',
+            enum: ['Tech', 'Travel', 'Life', 'Coding', 'General']
         },
         likes: [{
             type: Schema.Types.ObjectId,

@@ -1,4 +1,5 @@
 import User from '../modules/user.modules.js';
+import Blog from '../modules/blog.modules.js';
 import jwt from 'jsonwebtoken';
 
 // Helper to generate JWT Token
@@ -113,7 +114,93 @@ export const GetMe = async (req, res) => {
             user: {
                 id: req.user._id,
                 name: req.user.name,
-                email: req.user.email
+                email: req.user.email,
+                bio: req.user.bio || 'No bio available.',
+                profileImage: req.user.profileImage || '',
+                location: req.user.location || '',
+                occupation: req.user.occupation || '',
+                githubUrl: req.user.githubUrl || '',
+                twitterUrl: req.user.twitterUrl || '',
+                linkedinUrl: req.user.linkedinUrl || ''
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Get a user profile by ID along with their written blogs
+export const GetUserProfile = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const user = await User.findById(userId).select('-password');
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+        const blogs = await Blog.find({ owner: userId }).populate('owner', 'name email').sort({ createdAt: -1 });
+        return res.status(200).json({
+            success: true,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                bio: user.bio || 'No bio available.',
+                profileImage: user.profileImage || '',
+                location: user.location || '',
+                occupation: user.occupation || '',
+                githubUrl: user.githubUrl || '',
+                twitterUrl: user.twitterUrl || '',
+                linkedinUrl: user.linkedinUrl || ''
+            },
+            blogs
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Update own profile
+export const UpdateProfile = async (req, res) => {
+    try {
+        const { bio, location, occupation, githubUrl, twitterUrl, linkedinUrl } = req.body;
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+        if (bio !== undefined) user.bio = bio;
+        if (location !== undefined) user.location = location;
+        if (occupation !== undefined) user.occupation = occupation;
+        if (githubUrl !== undefined) user.githubUrl = githubUrl;
+        if (twitterUrl !== undefined) user.twitterUrl = twitterUrl;
+        if (linkedinUrl !== undefined) user.linkedinUrl = linkedinUrl;
+
+        await user.save();
+        return res.status(200).json({
+            success: true,
+            message: "Profile updated successfully",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                bio: user.bio,
+                profileImage: user.profileImage || '',
+                location: user.location || '',
+                occupation: user.occupation || '',
+                githubUrl: user.githubUrl || '',
+                twitterUrl: user.twitterUrl || '',
+                linkedinUrl: user.linkedinUrl || ''
             }
         });
     } catch (error) {

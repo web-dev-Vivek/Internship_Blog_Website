@@ -124,23 +124,47 @@ function BlogDetail({ blogs, blogsLoading, currentUser, onRefresh, showToast }) 
         {/* Metadata section */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center font-bold text-sm select-none border border-black dark:border-white">
-              {authorName.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div className="text-sm font-bold text-black dark:text-white">
-                {authorName}
+            {blog.owner ? (
+              <Link to={`/profile/${blog.owner._id || blog.owner}`} className="flex items-center gap-3 no-underline group">
+                <div className="w-10 h-10 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center font-bold text-sm select-none border border-black dark:border-white group-hover:opacity-80 transition-opacity">
+                  {authorName.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-black dark:text-white group-hover:underline">
+                    {authorName}
+                  </div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {new Date(blog.createdAt).toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                    <span className="mx-2">•</span>
+                    {readTime} min read
+                  </div>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center font-bold text-sm select-none border border-black dark:border-white">
+                  {authorName.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-black dark:text-white">
+                    {authorName}
+                  </div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {new Date(blog.createdAt).toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                    <span className="mx-2">•</span>
+                    {readTime} min read
+                  </div>
+                </div>
               </div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                {new Date(blog.createdAt).toLocaleDateString(undefined, {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                })}
-                <span className="mx-2">•</span>
-                {readTime} min read
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Action Row */}

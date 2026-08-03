@@ -24,6 +24,34 @@ const userSchema = new Schema(
         password: {
             type: String,
             required: false,
+        },
+        bio: {
+            type: String,
+            default: 'No bio available.'
+        },
+        profileImage: {
+            type: String,
+            default: ''
+        },
+        location: {
+            type: String,
+            default: ''
+        },
+        occupation: {
+            type: String,
+            default: ''
+        },
+        githubUrl: {
+            type: String,
+            default: ''
+        },
+        twitterUrl: {
+            type: String,
+            default: ''
+        },
+        linkedinUrl: {
+            type: String,
+            default: ''
         }
     },
     {

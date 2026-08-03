@@ -3,7 +3,7 @@ import Blog from "../modules/blog.modules.js"
 // Create blog post with associated owner
 export const CreateBlog = async (req, res) => {
     try {
-        const { title, description, content } = req.body;
+        const { title, description, content, category } = req.body;
 
         if (!title || !description || !content) {
             return res.status(400).json({
@@ -16,6 +16,7 @@ export const CreateBlog = async (req, res) => {
             title,
             description,
             content,
+            category: category || 'General',
             owner: req.user._id // Attached by protect middleware
         });
 
@@ -72,7 +73,7 @@ export const ToggleLikeBlog = async (req, res) => {
 // Get all blogs and populate owner details
 export const Getblogs = async (req, res) => {
     try {
-        const blog = await Blog.find().populate('owner', 'name email');
+        const blog = await Blog.find().sort({ createdAt: -1 }).populate('owner', 'name email');
         return res.status(200).json({
             success: true,
             message: "Blogs fetched successfully",
@@ -90,7 +91,7 @@ export const Getblogs = async (req, res) => {
 export const UpdateBlog = async (req, res) => {
     try {
         const { id } = req.params;
-        const { title, description, content } = req.body;
+        const { title, description, content, category } = req.body;
 
         const blog = await Blog.findById(id);
         if (!blog) {
@@ -101,7 +102,7 @@ export const UpdateBlog = async (req, res) => {
         }
 
         // Check if authenticated user is the blog owner
-        if (blog.owner.toString() !== req.user._id.toString()) {
+        if (!blog.owner || blog.owner.toString() !== req.user._id.toString()) {
             return res.status(403).json({
                 success: false,
                 message: "You are not authorized to update this blog"
@@ -111,6 +112,7 @@ export const UpdateBlog = async (req, res) => {
         blog.title = title || blog.title;
         blog.description = description || blog.description;
         blog.content = content || blog.content;
+        blog.category = category || blog.category;
 
         const updatedBlog = await blog.save();
 
@@ -142,7 +144,7 @@ export const DeleteBlog = async (req, res) => {
         }
 
         // Check if authenticated user is the blog owner
-        if (blog.owner.toString() !== req.user._id.toString()) {
+        if (!blog.owner || blog.owner.toString() !== req.user._id.toString()) {
             return res.status(403).json({
                 success: false,
                 message: "You are not authorized to delete this blog"

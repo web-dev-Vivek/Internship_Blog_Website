@@ -25,6 +25,7 @@ export const protect = async (req, res, next) => {
             const name = clerkUser.firstName
                 ? `${clerkUser.firstName} ${clerkUser.lastName || ''}`.trim()
                 : clerkUser.username || (email ? email.split('@')[0] : 'Clerk User');
+            const profileImage = clerkUser.imageUrl || '';
 
             if (!email) {
                 return res.status(400).json({
@@ -39,6 +40,9 @@ export const protect = async (req, res, next) => {
             if (user) {
                 // Link the existing local user to the clerk account
                 user.clerkId = userId;
+                if (profileImage && !user.profileImage) {
+                    user.profileImage = profileImage;
+                }
                 await user.save();
             } else {
                 // Create new local user mapped to clerkId
@@ -46,6 +50,7 @@ export const protect = async (req, res, next) => {
                     clerkId: userId,
                     name,
                     email,
+                    profileImage,
                     // Store a random string as password placeholder
                     password: Math.random().toString(36).slice(-8)
                 });

@@ -7,6 +7,7 @@ import BlogDetail from './pages/BlogDetail';
 import CreateBlog from './pages/CreateBlog';
 import EditBlog from './pages/EditBlog';
 import Login from './pages/Login';
+import AuthorProfile from './pages/AuthorProfile';
 import './App.css';
 
 function App() {
@@ -140,6 +141,17 @@ function App() {
                 blogsLoading={blogsLoading} 
                 currentUser={user} 
                 onRefresh={getBlogs} 
+                showToast={showToast} 
+              />
+            } 
+          />
+          
+          {/* Author Profile Route */}
+          <Route 
+            path="/profile/:userId" 
+            element={
+              <AuthorProfile 
+                currentUser={user} 
                 showToast={showToast} 
               />
             } 

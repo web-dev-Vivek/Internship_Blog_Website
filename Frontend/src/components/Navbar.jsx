@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useUser, useAuth } from '@clerk/clerk-react';
+import { useUser, } from '@clerk/clerk-react';
 
 function Navbar({ user, onLogout }) {
   const { isSignedIn, user: clerkUser } = useUser();

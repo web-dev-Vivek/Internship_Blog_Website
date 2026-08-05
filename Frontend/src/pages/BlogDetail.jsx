@@ -1,7 +1,7 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 
-function BlogDetail({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
+function BlogDetail({ blogs, blogsLoading, currentUser, onRefresh, showToast, onUserUpdate }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { getToken } = useAuth();
@@ -97,7 +97,36 @@ function BlogDetail({ blogs, blogsLoading, currentUser, onRefresh, showToast }) 
     }
   };
 
+  const handleBookmark = async () => {
+    if (!currentUser) {
+      showToast("Please sign in to save stories", "error");
+      return;
+    }
+    try {
+      const token = await getToken();
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+      const res = await fetch(`${backendUrl}/api/users/bookmark/${blog._id}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || "Failed to toggle bookmark", "error");
+      } else {
+        showToast(data.message, "success");
+        onUserUpdate({ bookmarks: data.bookmarks });
+      }
+    } catch (error) {
+      console.error(error);
+      showToast("Error updating bookmark", "error");
+    }
+  };
+
   const isLiked = currentUser && blog.likes && blog.likes.includes(currentUser.id);
+  const isBookmarked = currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(blog._id);
 
   return (
     <article className="w-full max-w-3xl px-4 py-8 md:py-16 mx-auto text-left">
@@ -179,6 +208,18 @@ function BlogDetail({ blogs, blogsLoading, currentUser, onRefresh, showToast }) 
             >
               <span>{isLiked ? '❤️' : '🤍'}</span>
               <span>{blog.likes ? blog.likes.length : 0} Likes</span>
+            </button>
+
+            <button
+              onClick={handleBookmark}
+              className={`flex items-center gap-2 text-xs font-bold px-3 py-1.5 border-2 border-black dark:border-white transition-all cursor-pointer ${
+                isBookmarked
+                  ? 'bg-black text-white dark:bg-white dark:text-black'
+                  : 'bg-transparent text-black dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              }`}
+            >
+              <span>{isBookmarked ? '🔖' : '📖'}</span>
+              <span>{isBookmarked ? 'Saved' : 'Save'}</span>
             </button>
 
             {isOwner && (

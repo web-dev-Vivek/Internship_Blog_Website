@@ -52,7 +52,13 @@ const userSchema = new Schema(
         linkedinUrl: {
             type: String,
             default: ''
-        }
+        },
+        bookmarks: [
+            {
+                type: Schema.Types.ObjectId,
+                ref: 'Blog'
+            }
+        ]
     },
     {
         timestamps: true,

@@ -2,15 +2,17 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 
-function AuthorProfile({ currentUser, showToast }) {
+function AuthorProfile({ currentUser, showToast, onUserUpdate }) {
   const { userId } = useParams();
   const { getToken } = useAuth();
   
   const [profileUser, setProfileUser] = useState(null);
   const [blogs, setBlogs] = useState([]);
+  const [bookmarkedBlogs, setBookmarkedBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState('stories'); // 'stories' or 'saved'
 
   // Form Inputs State
   const [bioInput, setBioInput] = useState('');
@@ -31,6 +33,7 @@ function AuthorProfile({ currentUser, showToast }) {
         if (response.ok && data.success) {
           setProfileUser(data.user);
           setBlogs(data.blogs || []);
+          setBookmarkedBlogs(data.bookmarkedBlogs || []);
           
           // Set form fields
           setBioInput(data.user.bio || '');
@@ -87,6 +90,32 @@ function AuthorProfile({ currentUser, showToast }) {
       showToast('Error updating profile details', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleBookmarkToggle = async (blogId) => {
+    try {
+      const token = await getToken();
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+      const res = await fetch(`${backendUrl}/api/users/bookmark/${blogId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || "Failed to toggle bookmark", "error");
+      } else {
+        showToast(data.message, "success");
+        onUserUpdate({ bookmarks: data.bookmarks });
+        // Dynamically update bookmarkedBlogs list locally by removing the blog if it was unsaved
+        setBookmarkedBlogs(prev => prev.filter(b => b._id !== blogId));
+      }
+    } catch (error) {
+      console.error(error);
+      showToast("Error updating bookmark", "error");
     }
   };
 
@@ -282,7 +311,7 @@ function AuthorProfile({ currentUser, showToast }) {
                 <input
                   type="url"
                   value={linkedinInput}
-                  onChange={(e) => setLinkedInInput(e.target.value)}
+                  onChange={(e) => setLinkedinInput(e.target.value)}
                   placeholder="https://linkedin.com/in/yourusername"
                   className="text-sm p-2 border-2 border-black dark:border-zinc-800 bg-white dark:bg-zinc-950 text-black dark:text-white focus:outline-none placeholder-zinc-400"
                 />
@@ -321,69 +350,172 @@ function AuthorProfile({ currentUser, showToast }) {
         )}
       </section>
 
+      {/* Tabs Menu */}
+      {isOwnProfile && (
+        <div className="flex gap-6 border-b-2 border-black dark:border-zinc-800 pb-3 mb-8">
+          <button
+            onClick={() => setActiveTab('stories')}
+            className={`text-sm font-black uppercase tracking-widest pb-1 border-b-2 transition-all cursor-pointer ${
+              activeTab === 'stories'
+                ? 'border-black dark:border-white text-black dark:text-white'
+                : 'border-transparent text-zinc-400 dark:text-zinc-600 hover:text-black dark:hover:text-white'
+            }`}
+          >
+            My Stories ({blogs.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('saved')}
+            className={`text-sm font-black uppercase tracking-widest pb-1 border-b-2 transition-all cursor-pointer ${
+              activeTab === 'saved'
+                ? 'border-black dark:border-white text-black dark:text-white'
+                : 'border-transparent text-zinc-400 dark:text-zinc-600 hover:text-black dark:hover:text-white'
+            }`}
+          >
+            Saved Stories ({bookmarkedBlogs.length})
+          </button>
+        </div>
+      )}
+
       {/* Blogs List */}
       <section className="w-full">
-        <h2 className="text-2xl font-black text-black dark:text-white uppercase tracking-widest border-b border-black dark:border-zinc-800 pb-3 mb-8">
-          Stories by {profileUser.name} ({blogs.length})
-        </h2>
+        {(!isOwnProfile || activeTab === 'stories') ? (
+          <>
+            <h2 className="text-2xl font-black text-black dark:text-white uppercase tracking-widest border-b border-black dark:border-zinc-800 pb-3 mb-8">
+              Stories by {profileUser.name} ({blogs.length})
+            </h2>
 
-        {blogs.length === 0 ? (
-          <p className="text-zinc-500 dark:text-zinc-400 italic py-6">
-            No stories published yet by this author.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-10">
-            {blogs.map((blog) => {
-              const readTime = Math.max(1, Math.ceil((blog.content ? blog.content.split(/\s+/).length : 0) / 200));
-              
-              return (
-                <article
-                  key={blog._id}
-                  className="pb-8 border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-3 text-left"
-                >
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-                    <span className="bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 px-1.5 py-0.5 text-[10px] border border-zinc-200 dark:border-zinc-800">
-                      {blog.category?.toUpperCase() || 'GENERAL'}
-                    </span>
-                    <span>•</span>
-                    <span>
-                      {new Date(blog.createdAt).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                      })}
-                    </span>
-                    <span>•</span>
-                    <span>{readTime} min read</span>
-                  </div>
-
-                  <Link
-                    to={`/blog/${blog._id}`}
-                    className="text-2xl font-serif font-bold text-black dark:text-white leading-snug no-underline hover:underline transition-all break-words"
-                  >
-                    {blog.title}
-                  </Link>
-
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400 italic break-words">
-                    {blog.description}
-                  </p>
-
-                  <p className="text-base text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
-                    {blog.content.length > 120 ? blog.content.substring(0, 120) + '...' : blog.content}
-                  </p>
-
-                  <div className="mt-2">
-                    <Link
-                      to={`/blog/${blog._id}`}
-                      className="text-xs font-bold text-black dark:text-white hover:underline no-underline"
+            {blogs.length === 0 ? (
+              <p className="text-zinc-500 dark:text-zinc-400 italic py-6">
+                No stories published yet by this author.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-10">
+                {blogs.map((blog) => {
+                  const readTime = Math.max(1, Math.ceil((blog.content ? blog.content.split(/\s+/).length : 0) / 200));
+                  
+                  return (
+                    <article
+                      key={blog._id}
+                      className="pb-8 border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-3 text-left"
                     >
-                      Read story →
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                        <span className="bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 px-1.5 py-0.5 text-[10px] border border-zinc-200 dark:border-zinc-800">
+                          {blog.category?.toUpperCase() || 'GENERAL'}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {new Date(blog.createdAt).toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </span>
+                        <span>•</span>
+                        <span>{readTime} min read</span>
+                      </div>
+
+                      <Link
+                        to={`/blog/${blog._id}`}
+                        className="text-2xl font-serif font-bold text-black dark:text-white leading-snug no-underline hover:underline transition-all break-words"
+                      >
+                        {blog.title}
+                      </Link>
+
+                      <p className="text-sm text-zinc-650 dark:text-zinc-400 italic break-words">
+                        {blog.description}
+                      </p>
+
+                      <p className="text-base text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
+                        {blog.content.length > 120 ? blog.content.substring(0, 120) + '...' : blog.content}
+                      </p>
+
+                      <div className="mt-2">
+                        <Link
+                          to={`/blog/${blog._id}`}
+                          className="text-xs font-bold text-black dark:text-white hover:underline no-underline"
+                        >
+                          Read story →
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <h2 className="text-2xl font-black text-black dark:text-white uppercase tracking-widest border-b border-black dark:border-zinc-800 pb-3 mb-8">
+              Your Saved Stories ({bookmarkedBlogs.length})
+            </h2>
+
+            {bookmarkedBlogs.length === 0 ? (
+              <p className="text-zinc-500 dark:text-zinc-400 italic py-6">
+                No saved stories yet. Bookmark stories from the home screen or detail pages to read them later!
+              </p>
+            ) : (
+              <div className="flex flex-col gap-10">
+                {bookmarkedBlogs.map((blog) => {
+                  const readTime = Math.max(1, Math.ceil((blog.content ? blog.content.split(/\s+/).length : 0) / 200));
+                  
+                  return (
+                    <article
+                      key={blog._id}
+                      className="pb-8 border-b border-zinc-200 dark:border-zinc-800 flex flex-col gap-3 text-left"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                        <span className="bg-zinc-100 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 px-1.5 py-0.5 text-[10px] border border-zinc-200 dark:border-zinc-800">
+                          {blog.category?.toUpperCase() || 'GENERAL'}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {new Date(blog.createdAt).toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </span>
+                        <span>•</span>
+                        <span>{readTime} min read</span>
+                      </div>
+
+                      <Link
+                        to={`/blog/${blog._id}`}
+                        className="text-2xl font-serif font-bold text-black dark:text-white leading-snug no-underline hover:underline transition-all break-words"
+                      >
+                        {blog.title}
+                      </Link>
+
+                      <p className="text-sm text-zinc-650 dark:text-zinc-400 italic break-words">
+                        {blog.description}
+                      </p>
+
+                      <p className="text-base text-zinc-700 dark:text-zinc-300 leading-relaxed break-words">
+                        {blog.content.length > 120 ? blog.content.substring(0, 120) + '...' : blog.content}
+                      </p>
+
+                      <div className="flex justify-between items-center mt-2">
+                        <Link
+                          to={`/blog/${blog._id}`}
+                          className="text-xs font-bold text-black dark:text-white hover:underline no-underline"
+                        >
+                          Read story →
+                        </Link>
+                        
+                        <button
+                          onClick={() => handleBookmarkToggle(blog._id)}
+                          className="text-xs font-bold bg-black text-white dark:bg-white dark:text-black border-2 border-black dark:border-white px-2.5 py-1.5 hover:bg-transparent hover:text-black dark:hover:bg-transparent dark:hover:text-white transition-all cursor-pointer"
+                          title="Remove from Bookmarks"
+                        >
+                          Remove Bookmark 🔖
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

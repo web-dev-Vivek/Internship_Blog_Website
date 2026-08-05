@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
+function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast, onUserUpdate }) {
   const { getToken } = useAuth();
   const { isSignedIn } = useUser();
   const [subscribed, setSubscribed] = useState(false);
@@ -64,6 +64,34 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
     }
   };
 
+  const handleBookmark = async (blogId) => {
+    if (!currentUser) {
+      showToast("Please sign in to save stories", "error");
+      return;
+    }
+    try {
+      const token = await getToken();
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+      const res = await fetch(`${backendUrl}/api/users/bookmark/${blogId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || "Failed to toggle bookmark", "error");
+      } else {
+        showToast(data.message, "success");
+        onUserUpdate({ bookmarks: data.bookmarks });
+      }
+    } catch (error) {
+      console.error(error);
+      showToast("Error updating bookmark", "error");
+    }
+  };
+
   const handleSubscribeSubmit = (e) => {
     e.preventDefault();
     if (emailInput.trim()) {
@@ -94,6 +122,8 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
 
   return (
     <div className="w-full max-w-6xl flex flex-col gap-12 px-4 md:px-8 py-6 text-left box-border">
+
+      <ScrollToTopButton />
       {/* Editorial Typographic Hero Section */}
       <section className="w-full border-b-2 border-black dark:border-white pb-10 flex flex-col gap-4">
         <h1 className="text-6xl md:text-8xl font-serif font-extrabold tracking-tighter text-black dark:text-white uppercase leading-none select-none">
@@ -102,18 +132,17 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
         <p className="text-lg md:text-xl font-light text-zinc-500 dark:text-zinc-400 max-w-2xl tracking-normal leading-relaxed">
           A minimalist publishing canvas where ideas, stories, and words take center stage. Clean typography, high contrast, and distraction-free writing.
         </p>
-        
+
         {/* Category Filters */}
         <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
           {['All', 'Tech', 'Travel', 'Life', 'Coding', 'General'].map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`text-xs font-bold px-3 py-1.5 border-2 border-black dark:border-white transition-all cursor-pointer ${
-                selectedCategory === cat
-                  ? 'bg-black text-white dark:bg-white dark:text-black'
-                  : 'bg-transparent text-black dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900'
-              }`}
+              className={`text-xs font-bold px-3 py-1.5 border-2 border-black dark:border-white transition-all cursor-pointer ${selectedCategory === cat
+                ? 'bg-black text-white dark:bg-white dark:text-black'
+                : 'bg-transparent text-black dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                }`}
             >
               {cat.toUpperCase()}
             </button>
@@ -194,6 +223,17 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                     >
                       <span>{currentUser && featuredBlog.likes && featuredBlog.likes.includes(currentUser.id) ? "❤️" : "🤍"}</span>
                       <span>{featuredBlog.likes ? featuredBlog.likes.length : 0}</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleBookmark(featuredBlog._id)}
+                      className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-3 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(featuredBlog._id)
+                        ? 'bg-black text-white dark:bg-white dark:text-black'
+                        : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
+                        }`}
+                      title={currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(featuredBlog._id) ? "Remove from Bookmarks" : "Save to Bookmarks"}
+                    >
+                      <span>{currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(featuredBlog._id) ? "🔖" : "📖"}</span>
                     </button>
 
                     {currentUser && featuredBlog.owner && (featuredBlog.owner._id === currentUser.id || featuredBlog.owner === currentUser.id) && (
@@ -296,6 +336,17 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
                             >
                               <span>{isLiked ? "❤️" : "🤍"}</span>
                               <span>{blog.likes ? blog.likes.length : 0}</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleBookmark(blog._id)}
+                              className={`text-xs font-bold bg-transparent border-2 border-black dark:border-white px-2.5 py-1.5 flex gap-1 items-center transition-all cursor-pointer ${currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(blog._id)
+                                ? 'bg-black text-white dark:bg-white dark:text-black'
+                                : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-black dark:text-white'
+                                }`}
+                              title={currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(blog._id) ? "Remove from Bookmarks" : "Save to Bookmarks"}
+                            >
+                              <span>{currentUser && currentUser.bookmarks && currentUser.bookmarks.includes(blog._id) ? "🔖" : "📖"}</span>
                             </button>
 
                             {isOwner && (
@@ -414,3 +465,39 @@ function Home({ blogs, blogsLoading, currentUser, onRefresh, showToast }) {
 }
 
 export default Home;
+
+function ScrollToTopButton() {
+  const [showButton, setShowButton] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowButton(window.scrollY > 300);
+    };
+
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  if (!showButton) return null;
+
+  return (
+    <button
+      onClick={scrollToTop}
+      className="fixed top-26 flex justify-center items-center right-[50%] bg-white h-10 text-black p-3 rounded-full shadow-lg hover:bg-gray-300 transition z-50"
+    >
+      <p>
+        Go On Top
+      </p>
+    </button>
+  );
+}

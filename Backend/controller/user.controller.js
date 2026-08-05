@@ -121,7 +121,8 @@ export const GetMe = async (req, res) => {
                 occupation: req.user.occupation || '',
                 githubUrl: req.user.githubUrl || '',
                 twitterUrl: req.user.twitterUrl || '',
-                linkedinUrl: req.user.linkedinUrl || ''
+                linkedinUrl: req.user.linkedinUrl || '',
+                bookmarks: req.user.bookmarks || []
             }
         });
     } catch (error) {
@@ -132,7 +133,7 @@ export const GetMe = async (req, res) => {
     }
 };
 
-// Get a user profile by ID along with their written blogs
+// Get a user profile by ID along with their written blogs and bookmarks
 export const GetUserProfile = async (req, res) => {
     try {
         const { userId } = req.params;
@@ -144,6 +145,14 @@ export const GetUserProfile = async (req, res) => {
             });
         }
         const blogs = await Blog.find({ owner: userId }).populate('owner', 'name email').sort({ createdAt: -1 });
+        
+        let bookmarkedBlogs = [];
+        if (user.bookmarks && user.bookmarks.length > 0) {
+            bookmarkedBlogs = await Blog.find({ _id: { $in: user.bookmarks } })
+                .populate('owner', 'name email')
+                .sort({ createdAt: -1 });
+        }
+
         return res.status(200).json({
             success: true,
             user: {
@@ -156,9 +165,11 @@ export const GetUserProfile = async (req, res) => {
                 occupation: user.occupation || '',
                 githubUrl: user.githubUrl || '',
                 twitterUrl: user.twitterUrl || '',
-                linkedinUrl: user.linkedinUrl || ''
+                linkedinUrl: user.linkedinUrl || '',
+                bookmarks: user.bookmarks || []
             },
-            blogs
+            blogs,
+            bookmarkedBlogs
         });
     } catch (error) {
         return res.status(500).json({
@@ -185,7 +196,7 @@ export const UpdateProfile = async (req, res) => {
         if (githubUrl !== undefined) user.githubUrl = githubUrl;
         if (twitterUrl !== undefined) user.twitterUrl = twitterUrl;
         if (linkedinUrl !== undefined) user.linkedinUrl = linkedinUrl;
-
+        
         await user.save();
         return res.status(200).json({
             success: true,
@@ -200,8 +211,50 @@ export const UpdateProfile = async (req, res) => {
                 occupation: user.occupation || '',
                 githubUrl: user.githubUrl || '',
                 twitterUrl: user.twitterUrl || '',
-                linkedinUrl: user.linkedinUrl || ''
+                linkedinUrl: user.linkedinUrl || '',
+                bookmarks: user.bookmarks || []
             }
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Toggle Bookmark
+export const ToggleBookmark = async (req, res) => {
+    try {
+        const { blogId } = req.params;
+        const user = await User.findById(req.user._id);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+        
+        const blogExists = await Blog.findById(blogId);
+        if (!blogExists) {
+            return res.status(404).json({
+                success: false,
+                message: "Blog not found"
+            });
+        }
+        
+        const isBookmarked = user.bookmarks.includes(blogId);
+        if (isBookmarked) {
+            user.bookmarks.pull(blogId);
+        } else {
+            user.bookmarks.addToSet(blogId);
+        }
+        
+        await user.save();
+        return res.status(200).json({
+            success: true,
+            message: isBookmarked ? "Removed from bookmarks" : "Saved to bookmarks",
+            bookmarks: user.bookmarks
         });
     } catch (error) {
         return res.status(500).json({

@@ -128,6 +128,7 @@ function App() {
                 currentUser={user} 
                 onRefresh={getBlogs} 
                 showToast={showToast} 
+                onUserUpdate={(updatedFields) => setUser(prev => prev ? ({ ...prev, ...updatedFields }) : null)}
               />
             } 
           />
@@ -142,6 +143,7 @@ function App() {
                 currentUser={user} 
                 onRefresh={getBlogs} 
                 showToast={showToast} 
+                onUserUpdate={(updatedFields) => setUser(prev => prev ? ({ ...prev, ...updatedFields }) : null)}
               />
             } 
           />
@@ -153,6 +155,7 @@ function App() {
               <AuthorProfile 
                 currentUser={user} 
                 showToast={showToast} 
+                onUserUpdate={(updatedFields) => setUser(prev => prev ? ({ ...prev, ...updatedFields }) : null)}
               />
             } 
           />
